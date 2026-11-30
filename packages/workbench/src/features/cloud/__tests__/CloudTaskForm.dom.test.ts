@@ -19,9 +19,9 @@ describe("云端任务编辑器", () => {
     const wrapper = mount(CloudTaskForm, {
       props: { task: null, hosts: [{ deviceId: "9223372036854775806", name: "电脑", alive: true }], zone: "Asia/Shanghai", saving: false },
     });
-    await wrapper.findAll("input")[0].setValue("日报");
-    await wrapper.get("textarea").setValue("生成日报");
-    await wrapper.findAll("select")[2].setValue("skip");
+    await wrapper.get('[data-testid="cloud-task-name"]').setValue("日报");
+    await wrapper.get('[data-testid="cloud-task-intent"]').setValue("生成日报");
+    await wrapper.get('[data-testid="cloud-task-offline-policy"]').setValue("skip");
     await wrapper.get("form").trigger("submit");
     expect(wrapper.emitted("save")?.[0]?.[0]).toMatchObject({
       hostDeviceId: "9223372036854775806",
@@ -32,14 +32,15 @@ describe("云端任务编辑器", () => {
     });
     wrapper.unmount();
   });
-  it("非法 Cron 不允许保存；现有 ACP 任务不会被改写成模型直连", async () => {
+  it("自定义模式下非法 Cron 不允许保存", async () => {
     const wrapper = mount(CloudTaskForm, { props: { task: null, hosts: [], zone: "UTC", saving: false } });
-    await wrapper.findAll("input")[0].setValue("日报");
-    await wrapper.get("textarea").setValue("生成日报");
-    await wrapper.findAll("input")[1].setValue("bad cron");
+    await wrapper.get('[data-testid="cloud-task-name"]').setValue("日报");
+    await wrapper.get('[data-testid="cloud-task-intent"]').setValue("生成日报");
+    await wrapper.get('[data-testid="cloud-schedule-mode-cron"]').trigger("click");
+    await wrapper.get('[data-testid="cloud-schedule-cron"]').setValue("bad cron");
     await wrapper.get("form").trigger("submit");
     expect(wrapper.emitted("save")).toBeUndefined();
-    expect(wrapper.text()).toContain("请输入合法的五段 Cron");
+    expect(wrapper.get('[data-testid="cloud-schedule-error"]').text()).toContain("需要 5 段");
     wrapper.unmount();
   });
   it("一次性任务按服务器时区呈现，而非按客户端时区猜测", () => {
