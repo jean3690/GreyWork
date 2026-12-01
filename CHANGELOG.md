@@ -6,6 +6,20 @@
 发版流程：新增条目补进对应版本标题下 → 打 `v*` 标签 → `.github/workflows/release.yml` 会自动从本文件
 抽取该版本条目作为 Release 说明。**不要手改 Release 正文**，改这里。
 
+## [0.20.1] - 2026-12-01
+
+### 修复
+
+- **云端任务的推理档位下发**：Java 统一模型网关调用不再把渲染端默认的 `auto` 原样写入
+  `reasoning_effort`；只下发端点实际支持的档位，`auto` 与未知值不传，`max` 收敛为 `high`。
+
+### 变更与使用说明
+
+- `pnpm dev:all` 与 `pnpm dev:java-app` 新增 `--port` 指定 Java 后端端口；不指定时若默认端口被其他程序
+  占用，会自动顺延到下一个空闲端口并同步回调地址 `GREY_PUBLIC_BASE_URL`。显式指定
+  `--port` / `--backend-url` / `GREYWORK_CONTROL_URL` 时不会自动换端口。
+- 补充毕业设计相关文档图表与数据库脚本，仅文档变更，不影响安装包功能。
+
 ## [0.20.0] - 2026-11-30
 
 ### 新增
