@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 
 import type { Db } from "./db.js";
-import { fetchChatResponse, truncate } from "./llm.js";
+import { fetchChatResponse, reasoningEffort, truncate } from "./llm.js";
 import { javaGatewayProvider, type ModelGatewaySession } from "./model-gateway.js";
 import { validateCloudRequest } from "./cloud.js";
 
@@ -208,7 +208,10 @@ export class ControlPlaneClient {
   ) {}
 
   /** 邮箱 + 密码换取登录态：桌面端第一次接入控制面走这条。 */
-  static async passwordAuth(baseUrl: string, input: PasswordAuthInput): Promise<{ token: string; email: string; deviceId: string | number | null }> {
+  static async passwordAuth(
+    baseUrl: string,
+    input: PasswordAuthInput,
+  ): Promise<{ token: string; email: string; deviceId: string | number | null }> {
     const path = input.register ? "/api/auth/register" : "/api/auth/login";
     const body = {
       email: input.email.trim(),
@@ -926,7 +929,8 @@ export class ControlPlaneRuntime {
         };
         if (typeof provider.temperature === "number") body.temperature = provider.temperature;
         if (typeof provider.maxTokens === "number") body.max_tokens = provider.maxTokens;
-        if ((provider.reasoningEffort ?? "") !== "") body.reasoning_effort = provider.reasoningEffort;
+        const effort = reasoningEffort(provider.reasoningEffort ?? "");
+        if (effort !== null) body.reasoning_effort = effort;
         const response = await fetchChatResponse(
           { baseUrl, apiKeyEnv: provider.apiKeyEnv, headers: provider.headers },
           body,

@@ -14,7 +14,15 @@ const pnpm = isWin ? "pnpm.cmd" : "pnpm";
 const log = (message) => console.log(`[start-dev] ${message}`);
 
 export function parseOptions(args) {
-  const options = { help: false, noBackend: false, backendOnly: false, skipBuild: false, backendUrl: null, timeoutMs: 180_000 };
+  const options = {
+    help: false,
+    noBackend: false,
+    backendOnly: false,
+    skipBuild: false,
+    backendUrl: null,
+    port: null,
+    timeoutMs: 180_000,
+  };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === "--") continue;
@@ -22,7 +30,11 @@ export function parseOptions(args) {
     else if (arg === "--no-backend") options.noBackend = true;
     else if (arg === "--backend-only") options.backendOnly = true;
     else if (arg === "--skip-build") options.skipBuild = true;
-    else if (arg === "--timeout") {
+    else if (arg === "--port") {
+      const value = args[++index];
+      if (!/^\d+$/.test(value ?? "") || Number(value) < 1 || Number(value) > 65535) throw new Error("--port 需要 1–65535 的整数");
+      options.port = Number(value);
+    } else if (arg === "--timeout") {
       const seconds = Number(args[++index]);
       if (!Number.isInteger(seconds) || seconds < 1 || seconds > 900) throw new Error("--timeout 需要 1–900 秒的整数");
       options.timeoutMs = seconds * 1000;
@@ -32,6 +44,7 @@ export function parseOptions(args) {
       options.backendUrl = value;
     } else throw new Error("未知启动参数，请使用 --help 查看用法");
   }
+  if (options.port !== null && options.backendUrl) throw new Error("--port 与 --backend-url 不能同时使用");
   return options;
 }
 
@@ -127,6 +140,34 @@ async function portAvailable(address) {
       socket.close(() => resolve(true)),
     );
   });
+}
+
+const localHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const fallbackPortSpan = 20;
+
+/** 从 startPort 起找本机第一个可监听端口；找不到返回 null。 */
+export async function findFreePort(startPort, host = "127.0.0.1", { available = portAvailable } = {}) {
+  const first = Math.max(1, Math.trunc(startPort));
+  const authority = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
+  for (let port = first; port <= 65535 && port < first + fallbackPortSpan; port++) {
+    if (await available(`http://${authority}:${port}`)) return port;
+  }
+  return null;
+}
+
+/** 端口顺延后，渠道 webhook / OIDC 回调里的默认地址也要跟着改，否则会指回旧端口。 */
+function retargetPublicBaseUrl(current, fromPort, toPort) {
+  if (!current) return `http://localhost:${toPort}`;
+  try {
+    const url = new URL(current);
+    if (url.port === String(fromPort)) {
+      url.port = String(toPort);
+      return url.toString().replace(/\/+$/, "");
+    }
+  } catch {
+    /* 不是合法 URL 就保留原值，让后端自己报错。 */
+  }
+  return current;
 }
 
 /** 有限等待属于启动程序本身；取消或服务异常退出时立即中止。 */
@@ -227,6 +268,7 @@ export async function main(args = process.argv.slice(2)) {
   --no-backend       仅连接已有 Java 后端，不启动 Maven
   --backend-only     仅启动/检查 Java 后端
   --backend-url URL  指定已有后端地址；默认读取 GREYWORK_CONTROL_URL / SERVER_PORT
+  --port 端口        指定 Java 端口；默认端口被其他程序占用时自动顺延到下一个空闲端口
   --timeout 秒数     后端就绪等待上限（默认 180 秒，首次下载依赖可调大）
   --help             查看帮助
 
@@ -249,20 +291,41 @@ Ctrl+C 只停止本脚本启动的进程；默认保留 Docker 依赖容器，�
       }
     }
     const backendEnv = backendEnvironment(root);
-    const address = backendAddress(backendEnv, options.backendUrl);
+    if (options.port !== null) {
+      if (backendEnv.GREYWORK_CONTROL_URL) throw new StartupExit("已配置 GREYWORK_CONTROL_URL，不能同时使用 --port");
+      backendEnv.SERVER_PORT = String(options.port);
+    }
+    let address = backendAddress(backendEnv, options.backendUrl);
+    let state = await probeBackend(address, { signal: controller.signal });
+    let startedBackend = false;
+    // 端口被非 GreyWork 程序占着时，默认顺延；显式地址/端口不移动，免得桌面端和 token 对不上。
+    const url = new URL(address);
+    const portFree = state === "missing" ? await portAvailable(address) : true;
+    if (state === "foreign" || !portFree) {
+      const fixed = Boolean(options.backendUrl || options.port !== null || backendEnv.GREYWORK_CONTROL_URL);
+      const currentPort = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+      const next = fixed || !localHosts.has(url.hostname) ? null : await findFreePort(currentPort + 1, url.hostname);
+      if (next === null) {
+        throw new StartupExit(
+          state === "foreign"
+            ? "地址被其他服务占用；可用 --port 换一个端口（不会自动结束现有服务）"
+            : "Java 端口已占用但健康检查失败；可用 --port 换一个端口（不会关闭现有进程）",
+        );
+      }
+      log(`${currentPort} 被其他程序占用，改用 ${next}；要固定端口请加 --port ${next}`);
+      backendEnv.SERVER_PORT = String(next);
+      backendEnv.GREY_PUBLIC_BASE_URL = retargetPublicBaseUrl(backendEnv.GREY_PUBLIC_BASE_URL, currentPort, next);
+      address = backendAddress(backendEnv, null);
+      state = "missing";
+    }
     const clientEnv = desktopEnvironment(process.env, address);
     if (process.env.GREYWORK_CONTROL_TOKEN && !clientEnv.GREYWORK_CONTROL_TOKEN)
       log("没有继承未配套或属于其他地址的环境 token，请在客户端账号页登录。");
     log(`Java 地址：${address}；管理页面：${address}/admin`);
-    const state = await probeBackend(address, { signal: controller.signal });
-    let startedBackend = false;
-    if (state === "foreign") throw new StartupExit("地址被其他服务占用；请更换配置，不会自动结束现有服务");
     if (state === "missing") {
       if (options.noBackend || options.backendUrl)
         throw new StartupExit("指定的 Java 后端不可用；请先启动后端，或移除 --no-backend/--backend-url");
-      const url = new URL(address);
-      if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
-        throw new StartupExit("远程 Java 后端不可用，本脚本不会尝试在远程机器启动服务");
+      if (!localHosts.has(new URL(address).hostname)) throw new StartupExit("远程 Java 后端不可用，本脚本不会尝试在远程机器启动服务");
       if (!(await portAvailable(address))) throw new StartupExit("Java 端口已占用但健康检查失败；不会关闭现有进程，请检查配置");
       if (backendEnv.GREYWORK_CONTROL_URL && !options.backendUrl) {
         if (!javaAddressMatchesConfig(backendEnv, address))

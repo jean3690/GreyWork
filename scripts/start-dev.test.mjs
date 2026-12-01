@@ -11,6 +11,7 @@ import {
   backendAddress,
   backendEnvironment,
   desktopEnvironment,
+  findFreePort,
   javaAddressMatchesConfig,
   parseOptions,
   probeBackend,
@@ -21,9 +22,27 @@ import {
 test("启动选项严格校验，防止拼错跳过后端参数时仍启动服务", () => {
   assert.equal(parseOptions(["--no-backend", "--skip-build"]).noBackend, true);
   assert.equal(parseOptions(["--timeout", "300"]).timeoutMs, 300_000);
+  assert.equal(parseOptions(["--port", "9001"]).port, 9001);
+  assert.throws(() => parseOptions(["--port", "0"]));
+  assert.throws(() => parseOptions(["--port", "http"]));
+  assert.throws(() => parseOptions(["--port", "9001", "--backend-url", "http://127.0.0.1:9001"]));
   assert.throws(() => parseOptions(["--no-backned"]));
   assert.throws(() => parseOptions(["--backend-url"]));
   assert.throws(() => parseOptions(["--timeout", "0"]));
+});
+
+test("端口被占用时顺延到下一个空闲端口，找不到时空返回 null", async () => {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  try {
+    const next = await findFreePort(port, "127.0.0.1");
+    assert.ok(next > port, `期望顺延到 ${port} 之后的端口，实际 ${next}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  assert.equal(await findFreePort(1, "127.0.0.1", { available: async () => false }), null);
 });
 
 test("Java env 文件仅读取、不执行、不覆盖，终端环境优先", () => {

@@ -154,6 +154,7 @@ Java 运维台直接访问启动日志中的 `/admin` 地址，不另外启动�
 - `pnpm dev:all --no-backend`：只复用已有 Java 后端。
 - `pnpm dev:all --backend-url http://192.168.1.10:8080`：复用指定后端，不启动该地址上的服务。
 - `pnpm dev:all --backend-only`：只启动/检查 Java。
+- `pnpm dev:all --port 8081`：固定 Java 端口；不指定时，端口被其他程序占用会自动顺延到下一个空闲端口。
 - `pnpm dev:all --timeout 600`：首次下载后端依赖时增加等待时间。
 - `pnpm dev:all --help`：查看帮助。
 

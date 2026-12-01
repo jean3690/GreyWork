@@ -308,7 +308,16 @@ describe("control plane", () => {
     const db = new Db(path.join(dataDir, "greywork.db"));
     db.syncSettings({
       modelProviders: [
-        { id: "p1", name: "本地", kind: "openai-compatible", baseUrl: model.origin + "/", model: "m1", apiKeyEnv: "", enabled: true },
+        {
+          id: "p1",
+          name: "本地",
+          kind: "openai-compatible",
+          baseUrl: model.origin + "/",
+          model: "m1",
+          apiKeyEnv: "",
+          enabled: true,
+          reasoningEffort: "auto",
+        },
       ],
       selectedModelProviderId: "p1",
     });
@@ -341,6 +350,8 @@ describe("control plane", () => {
 
     const sent = model.calls.find((call) => call.path.endsWith("/v1/chat/completions"));
     expect(sent?.body).toMatchObject({ model: "m1", stream: false, messages: [{ role: "user", content: "写一句问候" }] });
+    // auto 是渲染端默认档位，不能原样发给只认 none/minimal/low/medium/high 的端点。
+    expect(sent?.body).not.toHaveProperty("reasoning_effort");
     expect(runtime.status().lastOutcome).toMatchObject({ name: "每日简报", ok: true });
   });
 
@@ -438,7 +449,9 @@ describe("control plane", () => {
 
   it("密码被拒时抛出 ControlPlaneError 且不落盘", async () => {
     const control = await listen((_request, response) => {
-      response.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ code: "login_invalid", message: "邮箱或密码不正确" }));
+      response
+        .writeHead(401, { "content-type": "application/json" })
+        .end(JSON.stringify({ code: "login_invalid", message: "邮箱或密码不正确" }));
     });
     cleanups.push(control.close);
     const dataDir = mkdtempSync(path.join(tmpdir(), "gw-cp-"));

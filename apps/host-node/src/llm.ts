@@ -268,7 +268,7 @@ export async function embed(args: {
 }
 
 /** 推理档位 → openai `reasoning_effort`；auto/未知不传，max 收敛为 high。 */
-function reasoningEffort(value: string): string | null {
+export function reasoningEffort(value: string): string | null {
   switch (value.trim().toLowerCase()) {
     case "low":
       return "low";
