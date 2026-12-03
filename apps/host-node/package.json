@@ -1,6 +1,6 @@
 {
   "name": "@greywork/host-node",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "private": true,
   "type": "module",
   "description": "Node implementation of the GreyWork headless host (migration target for apps/server).",
