@@ -135,6 +135,14 @@ describe("skills store 已安装", () => {
     expect(store.installed).toEqual([]);
     expect(store.installedError).toBe("");
   });
+
+  it("treats the Node host's ENOENT (missing .agents dir) as an empty list, not an error", async () => {
+    invokeMock.mockRejectedValue(new Error("路径不可访问: ENOENT: no such file or directory, lstat '/ws/proj/.agents'"));
+    const store = useSkillsStore();
+    await store.refreshInstalled();
+    expect(store.installed).toEqual([]);
+    expect(store.installedError).toBe("");
+  });
 });
 
 describe("skills store 市场安装/卸载", () => {

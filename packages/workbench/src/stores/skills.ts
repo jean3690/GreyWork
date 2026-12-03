@@ -227,10 +227,12 @@ export const useSkillsStore = defineStore("skills", () => {
     try {
       installed.value = await scanSkills(ws.dir);
     } catch (error) {
-      // .agents/skills 尚不存在时 listDir 报错，视为空清单而不是故障
+      // .agents/skills 尚不存在时 listDir 报错，视为空清单而不是故障。
+      // Rust 宿主报 NotFound，Node 宿主报 ENOENT / no such file；两种都要认。
       installed.value = [];
-      if (!String(error).includes("NotFound") && !String(error).includes("not found")) {
-        installedError.value = String(error);
+      const message = String(error);
+      if (!/NotFound|not found|ENOENT|no such file/i.test(message)) {
+        installedError.value = message;
       }
     } finally {
       installedLoading.value = false;
