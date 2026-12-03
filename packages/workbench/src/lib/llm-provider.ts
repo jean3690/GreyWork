@@ -6,8 +6,8 @@ import type { ModelProviderConfig } from "@greywork/shell";
  * Phase 1 统一 openai-compatible 线格式：anthropic / ollama 均提供兼容端点，
  * kind 不作为路由条件，只要求启用且 baseUrl/model 已配置。
  *
- * 放在 `lib/` 而非 `stores/chat-llm`：它是纯函数，`lib/local-ai.ts` 等低层模块
- * 也要用 —— 让 lib 反向依赖 store 会成环（见重构计划 P5）。
+ * 放在 `lib/` 而非 `stores/chat-llm`：它是纯函数，其它低层模块也可能要用 ——
+ * 让 lib 反向依赖 store 会成环（见重构计划 P5）。
  */
 export function selectLlmProvider(providers: ModelProviderConfig[], preferredId?: string | null): ModelProviderConfig | null {
   const available = providers.filter((provider) => provider.enabled && !!provider.baseUrl?.trim() && !!provider.model.trim());

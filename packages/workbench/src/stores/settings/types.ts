@@ -182,40 +182,6 @@ export const DEFAULT_REMOTE_ASSIST: RemoteAssistPrefs = {
   },
 };
 
-/**
- * 本地 AI 配置：本地检索（RAG）与本地语音转写（STT）。
- *
- * 两者都**复用模型供应商**（baseUrl / 密钥环境变量取自 modelProviders），只额外记
- * 「用哪个供应商 + 用哪个模型」—— embedding / whisper 模型与对话模型不同，所以要单独给模型名。
- * 默认全关：没配置时行为与加这个功能之前完全一致（附件仍以路径引用递给模型）。
- */
-export interface LocalAiPrefs {
-  rag: {
-    enabled: boolean;
-    /** 取 embedding 的供应商 id（null = 用当前选中的对话供应商）。 */
-    providerId: string | null;
-    /** embedding 模型名（如 bge-m3 / nomic-embed-text）。 */
-    embeddingModel: string;
-    /** 每次检索注入的块数上限。 */
-    topK: number;
-  };
-  stt: {
-    enabled: boolean;
-    /** 取语音转写的供应商 id（null = 用当前选中的对话供应商）。 */
-    providerId: string | null;
-    /** whisper 模型名（如 whisper-1）。 */
-    model: string;
-  };
-}
-
-export const DEFAULT_LOCAL_AI: LocalAiPrefs = {
-  rag: { enabled: false, providerId: null, embeddingModel: "bge-m3", topK: 6 },
-  stt: { enabled: false, providerId: null, model: "whisper-1" },
-};
-
-/** 检索注入块数的合法区间（与宿主 `rag_search` 的 clamp 对齐）。 */
-export const LOCAL_AI_TOP_K_RANGE = { min: 1, max: 50 } as const;
-
 /** 通道标识（宿主侧命令前缀 / 事件名前缀同名）。 */
 export type ChannelId = "wechat" | "dingtalk" | "feishu" | "telegram" | "qq" | "discord" | "wecom";
 
@@ -273,6 +239,4 @@ export interface SavedSettings {
   serviceProviders?: ServiceProviderConfig[];
   /** 云端 Office 预览选中的服务商 id；null = 用第一个可用的。 */
   selectedOfficeProviderId?: string | null;
-  /** 本地 AI（RAG 检索 / STT 语音转写）配置。 */
-  localAi?: { rag?: Partial<LocalAiPrefs["rag"]>; stt?: Partial<LocalAiPrefs["stt"]> };
 }

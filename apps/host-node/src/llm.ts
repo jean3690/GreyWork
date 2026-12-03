@@ -1,21 +1,18 @@
 /**
- * LLM 侧的四条聚合命令：模型清单、向量化、单轮补全、语音转写。
+ * LLM 侧聚合命令：模型清单、单轮补全。
  *
  * 都按 OpenAI 兼容端点实现（裸域名补 `/v1`，显式网关路径原样使用）。凭证来自
  * 宿主密钥库或环境变量，请求头支持 `{{ENV}}` 占位符 —— 插件/渲染端拿不到已存 key。
  *
  * 流式聊天与原生 agent 共用请求构建、连接和响应解析。
  */
-import { statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { basename } from "node:path";
 
 import { secretFor } from "./llm-secrets.js";
 import { readChatResponse } from "./llm-response.js";
 import { javaGatewayProvider, type ModelGatewayFactory, type ModelGatewaySession } from "./model-gateway.js";
 
 import type { EventBus } from "./events.js";
-import type { WorkspaceAccess } from "./workspace-access.js";
 
 const RESPONSE_READ_HINT = "（检查 Base URL 是否正确、本地服务是否在运行）";
 
@@ -30,7 +27,7 @@ export function endpointUrl(baseUrl: string, subPath: string): string {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.hash) {
     throw new Error("Base URL 必须是 HTTP(S) 地址，且不能包含账号密码或片段");
   }
-  const base = url.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|models|embeddings|audio\/transcriptions)$/, "");
+  const base = url.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|models)$/, "");
   url.pathname = `${base || "/v1"}/${subPath}`;
   return url.toString();
 }
@@ -232,41 +229,6 @@ export async function listModels(
   return [...new Set(ids)].sort();
 }
 
-export interface EmbedResult {
-  embeddings: number[][];
-  dim: number;
-  model: string;
-}
-
-export async function embed(args: {
-  baseUrl: string;
-  model: string;
-  apiKeyEnv?: string | null;
-  headers?: Record<string, string>;
-  input: string[];
-}): Promise<EmbedResult> {
-  const baseUrl = args.baseUrl.trim();
-  const model = args.model.trim();
-  if (javaGatewayProvider(baseUrl) !== null) throw new Error("Java 模型网关暂不支持向量化，请配置独立 embedding 供应商");
-  if (baseUrl === "" || model === "") throw new Error("base_url and model are required");
-  if (args.input.length === 0) return { embeddings: [], dim: 0, model };
-  const apiKey = resolveApiKey(args.apiKeyEnv, baseUrl);
-  const response = await fetch(endpointUrl(baseUrl, "embeddings"), {
-    method: "POST",
-    headers: { "content-type": "application/json", ...authHeaders(apiKey, args.headers) },
-    body: JSON.stringify({ model, input: args.input }),
-  });
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(
-      `llm embeddings returned ${response.status}: ${truncate(body, 200)}（确认该模型是 embedding 模型、且服务支持 /v1/embeddings）`,
-    );
-  }
-  const body = (await readJson(response)) as { data?: { embedding?: unknown }[] };
-  const embeddings = (body?.data ?? []).map((item) => (Array.isArray(item.embedding) ? item.embedding.map((value) => Number(value)) : []));
-  return { embeddings, dim: embeddings[0]?.length ?? 0, model };
-}
-
 /** 推理档位 → openai `reasoning_effort`；auto/未知不传，max 收敛为 high。 */
 export function reasoningEffort(value: string): string | null {
   switch (value.trim().toLowerCase()) {
@@ -448,49 +410,4 @@ export class LlmStreamHost {
       gateway?.close();
     }
   }
-}
-
-const TRANSCRIBE_MAX_BYTES = 20 * 1024 * 1024;
-
-/** 语音转写：音频从授权路径读（附件根始终授权），20MB 上限。 */
-export async function transcribe(
-  access: WorkspaceAccess,
-  args: {
-    baseUrl: string;
-    model: string;
-    apiKeyEnv?: string | null;
-    headers?: Record<string, string>;
-    path: string;
-    language?: string | null;
-  },
-): Promise<{ text: string }> {
-  const baseUrl = args.baseUrl.trim();
-  if (baseUrl === "") throw new Error("base_url is required");
-  if (javaGatewayProvider(baseUrl) !== null) throw new Error("Java 模型网关暂不支持语音转写，请配置独立 STT 供应商");
-  const file = access.resolveExisting(args.path);
-  const size = statSync(file).size;
-  if (size === 0) throw new Error("音频文件为空");
-  if (size > TRANSCRIBE_MAX_BYTES) {
-    throw new Error(`音频超过上限 ${TRANSCRIBE_MAX_BYTES / 1024 / 1024} MB，无法转写`);
-  }
-  const apiKey = resolveApiKey(args.apiKeyEnv, args.baseUrl.trim());
-  const bytes = access.readBinary(file);
-  const form = new FormData();
-  form.append("file", new Blob([bytes], { type: "application/octet-stream" }), basename(file));
-  form.append("response_format", "json");
-  if (args.model.trim() !== "") form.append("model", args.model.trim());
-  if ((args.language ?? "").trim() !== "") form.append("language", (args.language ?? "").trim());
-
-  const response = await fetch(endpointUrl(baseUrl, "audio/transcriptions"), {
-    method: "POST",
-    headers: authHeaders(apiKey, args.headers),
-    body: form,
-  });
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`llm transcribe returned ${response.status}: ${truncate(body, 200)}`);
-  }
-  const payload = (await readJson(response)) as { text?: unknown };
-  if (typeof payload?.text !== "string") throw new Error("转写响应缺少 text");
-  return { text: payload.text };
 }

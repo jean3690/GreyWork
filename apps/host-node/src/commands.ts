@@ -31,18 +31,8 @@ import {
   runGit,
 } from "./git.js";
 import os from "node:os";
-import { ragIndexBuild, ragSearch } from "./rag.js";
 import { listWorktrees, provisionWorktree, releaseWorktree, restoreWorktree, snapshotWorktree } from "./worktree.js";
-import {
-  chatComplete,
-  embed,
-  listModels,
-  probeAgentModel,
-  transcribe,
-  type ChatRequestOptions,
-  type LlmChatMessage,
-  type LlmStreamHost,
-} from "./llm.js";
+import { chatComplete, listModels, probeAgentModel, type ChatRequestOptions, type LlmChatMessage, type LlmStreamHost } from "./llm.js";
 import type { AgentProviderTarget, AgentStartArgs, LlmAgentHost } from "./llm-agent.js";
 import type { AgentMcpServer } from "./agent-mcp.js";
 import type { AcpHost } from "./acp.js";
@@ -89,7 +79,6 @@ import type { EventBus } from "./events.js";
 import type { ChannelRuntime } from "./channel-runtime.js";
 import { ControlPlaneError, type ControlPlaneRuntime } from "./control-plane.js";
 import type { SessionFileStore, WorkspaceDir } from "./session-store.js";
-import type { RagIndexHost } from "./rag.js";
 import type { TerminalHost } from "./terminal.js";
 import type { WorkspaceAccess } from "./workspace-access.js";
 import { uploadWorkspaceFile } from "./cloud.js";
@@ -155,7 +144,6 @@ export interface CommandContext {
   extraPrograms(trustedHost: boolean): string[];
   db: Db;
   acp: AcpHost;
-  rag: RagIndexHost;
   store: SessionFileStore;
   dataDir: string;
   llm: LlmStreamHost;
@@ -285,61 +273,6 @@ HANDLERS.set("terminal_close", async (args, ctx) => {
   const value = args as { sessionId?: unknown } | null;
   if (typeof value?.sessionId !== "string") throw new CommandError(400, "缺少参数 sessionId");
   ctx.terminal.close(value.sessionId);
-  return null;
-});
-
-HANDLERS.set("rag_index_build", async (args, ctx) => {
-  const value = args as {
-    root?: unknown;
-    baseUrl?: unknown;
-    model?: unknown;
-    apiKeyEnv?: unknown;
-    headers?: unknown;
-    force?: unknown;
-  } | null;
-  if (typeof value?.root !== "string" || typeof value?.baseUrl !== "string" || typeof value?.model !== "string") {
-    throw new CommandError(400, "缺少参数 root / baseUrl / model");
-  }
-  return ragIndexBuild(ctx.bus, ctx.access, ctx.db, ctx.rag, {
-    root: value.root,
-    baseUrl: value.baseUrl,
-    model: value.model,
-    apiKeyEnv: typeof value.apiKeyEnv === "string" ? value.apiKeyEnv : null,
-    headers: (value.headers ?? undefined) as Record<string, string> | undefined,
-    force: value.force === true,
-  });
-});
-HANDLERS.set("rag_search", async (args, ctx) => {
-  const value = args as {
-    query?: unknown;
-    baseUrl?: unknown;
-    model?: unknown;
-    apiKeyEnv?: unknown;
-    headers?: unknown;
-    topK?: unknown;
-  } | null;
-  if (typeof value?.query !== "string" || typeof value?.baseUrl !== "string" || typeof value?.model !== "string") {
-    throw new CommandError(400, "缺少参数 query / baseUrl / model");
-  }
-  return ragSearch(ctx.rag, {
-    query: value.query,
-    baseUrl: value.baseUrl,
-    model: value.model,
-    apiKeyEnv: typeof value.apiKeyEnv === "string" ? value.apiKeyEnv : null,
-    headers: (value.headers ?? undefined) as Record<string, string> | undefined,
-    topK: value.topK,
-  });
-});
-
-HANDLERS.set("rag_status", async (_args, ctx) => {
-  const stats = ctx.db.ragStats();
-  const model = ctx.db.ragMetaGet("rag.embedding.model");
-  const dimRaw = ctx.db.ragMetaGet("rag.embedding.dim");
-  const dim = dimRaw !== null && /^\d+$/.test(dimRaw) ? Number(dimRaw) : null;
-  return { chunks: stats.chunks, files: stats.files, model, dim };
-});
-HANDLERS.set("rag_clear", async (_args, ctx) => {
-  ctx.db.ragClear();
   return null;
 });
 
@@ -1245,25 +1178,6 @@ HANDLERS.set("llm_agent_probe", async (args, ctx) => {
   if (typeof value?.baseUrl !== "string" || typeof value?.model !== "string") throw new CommandError(400, "缺少参数 baseUrl / model");
   return withModelGateway(value.baseUrl, ctx, (gateway) => probeAgentModel(value, gateway));
 });
-HANDLERS.set("llm_embed", async (args) => {
-  const value = args as {
-    baseUrl?: unknown;
-    model?: unknown;
-    apiKeyEnv?: unknown;
-    headers?: unknown;
-    input?: unknown;
-  } | null;
-  if (typeof value?.baseUrl !== "string" || typeof value?.model !== "string") {
-    throw new CommandError(400, "缺少参数 baseUrl / model");
-  }
-  return embed({
-    baseUrl: value.baseUrl,
-    model: value.model,
-    apiKeyEnv: typeof value.apiKeyEnv === "string" ? value.apiKeyEnv : null,
-    headers: (value.headers ?? undefined) as Record<string, string> | undefined,
-    input: Array.isArray(value.input) ? (value.input as string[]) : [],
-  });
-});
 HANDLERS.set("llm_chat_complete", async (args, ctx) => {
   const value = args as {
     baseUrl?: unknown;
@@ -1291,28 +1205,6 @@ HANDLERS.set("llm_chat_complete", async (args, ctx) => {
     ),
   );
 });
-HANDLERS.set("llm_transcribe", async (args, ctx) => {
-  const value = args as {
-    baseUrl?: unknown;
-    model?: unknown;
-    apiKeyEnv?: unknown;
-    headers?: unknown;
-    path?: unknown;
-    language?: unknown;
-  } | null;
-  if (typeof value?.baseUrl !== "string" || typeof value?.model !== "string" || typeof value?.path !== "string") {
-    throw new CommandError(400, "缺少参数 baseUrl / model / path");
-  }
-  return transcribe(ctx.access, {
-    baseUrl: value.baseUrl,
-    model: value.model,
-    apiKeyEnv: typeof value.apiKeyEnv === "string" ? value.apiKeyEnv : null,
-    headers: (value.headers ?? undefined) as Record<string, string> | undefined,
-    path: value.path,
-    language: typeof value.language === "string" ? value.language : null,
-  });
-});
-
 HANDLERS.set("db_automations_load", async (_args, ctx) => ctx.db.loadAutomations());
 HANDLERS.set("db_automations_sync", async (args, ctx) => {
   const tasks = (args as { tasks?: unknown } | null)?.tasks;

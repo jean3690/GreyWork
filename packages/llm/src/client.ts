@@ -21,8 +21,6 @@ export function createLlmClient(): LlmClient {
     stopAgent: (requestId) => transport.stopAgent(requestId),
     onEvent: (listener) => transport.onEvent(listener),
     listModels: (connection) => gate(() => transport.listModels(connection)),
-    embed: (params) => gate(() => transport.embed(params)),
-    transcribe: (params) => gate(() => transport.transcribe(params)),
   };
 }
 
@@ -33,9 +31,5 @@ export type {
   LlmClient,
   LlmConnection,
   LlmContentPart,
-  LlmEmbedParams,
-  LlmEmbedResult,
   LlmEventEnvelope,
-  LlmTranscribeParams,
-  LlmTranscribeResult,
 } from "./transports";

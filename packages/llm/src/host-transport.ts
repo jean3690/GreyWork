@@ -1,15 +1,5 @@
 import { hasHostCommands, invoke, listen, type UnlistenFn } from "@greywork/host-ipc";
-import type {
-  LlmAgentParams,
-  LlmChatParams,
-  LlmClient,
-  LlmConnection,
-  LlmEmbedParams,
-  LlmEmbedResult,
-  LlmEventEnvelope,
-  LlmTranscribeParams,
-  LlmTranscribeResult,
-} from "./transports";
+import type { LlmAgentParams, LlmChatParams, LlmClient, LlmConnection, LlmEventEnvelope } from "./transports";
 
 const EVENT_NAME = "llm://event";
 
@@ -79,27 +69,6 @@ export class HostLlmTransport implements LlmClient {
       baseUrl: connection.baseUrl,
       apiKeyEnv: connection.apiKeyEnv ?? "",
       headers: connection.headers ?? {},
-    });
-  }
-
-  async embed(params: LlmEmbedParams): Promise<LlmEmbedResult> {
-    return invoke<LlmEmbedResult>("llm_embed", {
-      baseUrl: params.baseUrl,
-      model: params.model,
-      apiKeyEnv: params.apiKeyEnv ?? "",
-      headers: params.headers ?? {},
-      input: params.input,
-    });
-  }
-
-  async transcribe(params: LlmTranscribeParams): Promise<LlmTranscribeResult> {
-    return invoke<LlmTranscribeResult>("llm_transcribe", {
-      baseUrl: params.baseUrl,
-      model: params.model,
-      apiKeyEnv: params.apiKeyEnv ?? "",
-      headers: params.headers ?? {},
-      path: params.path,
-      language: params.language ?? null,
     });
   }
 }

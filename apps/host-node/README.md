@@ -16,7 +16,7 @@ GreyWork headless 宿主，也是 Electron 的 Node sidecar。原 Rust 宿主已
 | `GET /api/media`                                            | 已实现：会话认证、工作区路径授权、Range 分片                                |
 | `hash-password` 子命令                                      | 已实现，与 Rust 同用途（Electron 首启用）                                   |
 
-主要领域包括工作区 / Git / 会话存储、ACP、LLM / 本机 agent、MCP / 技能、消息通道、Office、RAG
+主要领域包括工作区 / Git / 会话存储、ACP、LLM / 本机 agent、MCP / 技能、消息通道、Office
 与控制面接入。完整边界与配置见 [docs/architecture.md](../../docs/architecture.md)。
 
 网络部署注意：CSP 只覆盖同源，Origin 白名单为精确匹配，登录限流采用固定窗口（5 次失败 / 60s）。

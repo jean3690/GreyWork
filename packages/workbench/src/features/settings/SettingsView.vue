@@ -11,7 +11,6 @@ import AppearanceSettingsPane from "@/features/settings/AppearanceSettingsPane.v
 import AssistantSettingsPane from "@/features/settings/AssistantSettingsPane.vue";
 import McpPane from "@/features/settings/McpPane.vue";
 import PluginSettingsPane from "@/features/settings/PluginSettingsPane.vue";
-import LocalAiSettingsPane from "@/features/settings/LocalAiSettingsPane.vue";
 import ModeSettingsPane from "@/features/settings/ModeSettingsPane.vue";
 import ControlPlaneSettingsPane from "@/features/settings/ControlPlaneSettingsPane.vue";
 import UserAccountPane from "@/features/account/UserAccountPane.vue";
@@ -35,7 +34,6 @@ const SECTION_KEYS = [
   "appearance",
   "mode",
   "controlplane",
-  "localai",
   "system",
   "mcp",
   "skills",
@@ -69,7 +67,6 @@ onMounted(() => {
     <ModeSettingsPane v-else-if="section === 'mode'" />
     <PluginSettingsPane v-else-if="section === 'plugins'" />
     <ControlPlaneSettingsPane v-else-if="section === 'controlplane'" />
-    <LocalAiSettingsPane v-else-if="section === 'localai'" />
     <SystemSettingsPane v-else-if="section === 'system'" />
     <McpPane v-else-if="section === 'mcp'" />
     <SettingsSkills v-else-if="section === 'skills'" />

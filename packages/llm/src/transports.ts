@@ -105,34 +105,12 @@ export interface LlmAgentParams extends LlmChatParams {
   contextTokens?: number | null;
 }
 
-/** 连接参数：模型发现 / 向量 / 语音转写共用（都是打同一个 OpenAI 兼容端点）。 */
+/** 连接参数：模型发现 / 补全共用（都是打同一个 OpenAI 兼容端点）。 */
 export interface LlmConnection {
   baseUrl: string;
   /** 密钥所在环境变量名；空 = 本地服务（匿名请求）。 */
   apiKeyEnv?: string;
   headers?: Record<string, string>;
-}
-
-export interface LlmEmbedParams extends LlmConnection {
-  model: string;
-  input: string[];
-}
-
-export interface LlmEmbedResult {
-  embeddings: number[][];
-  dim: number;
-  model: string;
-}
-
-export interface LlmTranscribeParams extends LlmConnection {
-  model: string;
-  /** 音频文件的**授权路径**（附件落在授权根内），宿主侧读取。 */
-  path: string;
-  language?: string;
-}
-
-export interface LlmTranscribeResult {
-  text: string;
 }
 
 export interface LlmClient {
@@ -151,8 +129,4 @@ export interface LlmClient {
   onEvent(listener: (event: LlmEventEnvelope) => void): Promise<() => void>;
   /** 拉取 `/models` 清单（设置页模型下拉，兼作连通性自检）。 */
   listModels(connection: LlmConnection): Promise<string[]>;
-  /** 批量取文本向量（本地 RAG 索引用）。 */
-  embed(params: LlmEmbedParams): Promise<LlmEmbedResult>;
-  /** 语音转写（本地 STT，OpenAI 兼容 `/audio/transcriptions`）。 */
-  transcribe(params: LlmTranscribeParams): Promise<LlmTranscribeResult>;
 }

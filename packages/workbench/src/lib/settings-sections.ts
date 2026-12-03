@@ -28,7 +28,6 @@ export const SETTINGS_SECTION_GROUPS: readonly SettingsSectionGroup[] = [
     sections: [
       { key: "agent", icon: "robot" },
       { key: "mode", icon: "hammer" },
-      { key: "localai", icon: "search" },
     ],
   },
   {

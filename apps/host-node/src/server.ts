@@ -16,7 +16,6 @@ import { serveStatic } from "./static-site.js";
 import type { HostConfig } from "./config.js";
 import type { AcpHost } from "./acp.js";
 import type { Db } from "./db.js";
-import type { RagIndexHost } from "./rag.js";
 import type { LlmStreamHost } from "./llm.js";
 import type { LlmAgentHost } from "./llm-agent.js";
 import type { SessionFileStore } from "./session-store.js";
@@ -37,7 +36,6 @@ export interface HostServerOptions {
   channels: ChannelRuntime;
   controlPlane: ControlPlaneRuntime;
   db: Db;
-  rag: RagIndexHost;
   extraPrograms(trustedHost: boolean): string[];
   bus: EventBus;
   store: SessionFileStore;
@@ -243,7 +241,6 @@ export function createHostServer(options: HostServerOptions): { server: Server; 
             channels: options.channels,
             controlPlane: options.controlPlane,
             db: options.db,
-            rag: options.rag,
             bus: options.bus,
             store: options.store,
             dataDir: config.dataDir,

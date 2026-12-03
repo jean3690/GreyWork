@@ -66,9 +66,7 @@ onMounted(() => {
         </button>
       </label>
       <datalist :id="modelListId"><option v-for="id in models" :key="id" :value="id" /></datalist>
-      <p class="text-[10.5px] text-dim2">
-        仅支持 OpenAI 兼容 Chat Completions。模型发现不支持时可手填 ID；向量化、语音转写和外部 ACP CLI 继续使用各自配置。
-      </p>
+      <p class="text-[10.5px] text-dim2">仅支持 OpenAI 兼容 Chat Completions。模型发现不支持时可手填 ID；外部 ACP CLI 继续使用各自配置。</p>
       <button
         type="button"
         class="rounded-[calc(8px*var(--gw-radius-scale))] bg-accent px-3 py-1.5 text-[11px] text-accent-ink disabled:opacity-50"

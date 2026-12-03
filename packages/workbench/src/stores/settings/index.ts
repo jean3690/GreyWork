@@ -16,7 +16,6 @@ import { i18n, type AppLocale } from "../../i18n";
 import { parsePublicPreferences } from "../../lib/preferences-sync";
 import {
   DEFAULT_CHANNEL_PREFS,
-  DEFAULT_LOCAL_AI,
   DEFAULT_MCP_SERVERS,
   DEFAULT_REMOTE_ASSIST,
   DEFAULT_SKILL_SOURCES,
@@ -26,7 +25,6 @@ import {
   type ChannelPrefs,
   type ColorMode,
   type FontSize,
-  type LocalAiPrefs,
   type McpServerEntry,
   type PermTier,
   type Radius,
@@ -46,7 +44,6 @@ import {
   THEME_VALUES,
   normalizeAcpConfigValues,
   normalizeHeaders,
-  normalizeLocalAi,
   normalizeMaxTokens,
   normalizeReasoningEffort,
   normalizeServiceProvider,
@@ -119,8 +116,6 @@ export const useSettingsStore = defineStore("settings", () => {
   const serviceProviders = ref<ServiceProviderConfig[]>(DEFAULT_OFFICE_PROVIDERS.map((provider) => ({ ...provider })));
   /** 云端 Office 选中的服务商 id；null = 取第一个可用的。 */
   const selectedOfficeProviderId = ref<string | null>(null);
-  /** 本地 AI（RAG / STT）配置；默认全关。 */
-  const localAi = ref<LocalAiPrefs>(normalizeLocalAi(DEFAULT_LOCAL_AI));
   /** office 族配置（设置页分组与预览决策都只关心这一族）。 */
   const officeProviders = computed<OfficeProviderConfig[]>(() =>
     serviceProviders.value.filter((provider): provider is OfficeProviderConfig => provider.family === "office"),
@@ -285,8 +280,6 @@ export const useSettingsStore = defineStore("settings", () => {
     if (typeof saved.selectedOfficeProviderId === "string" || saved.selectedOfficeProviderId === null) {
       selectedOfficeProviderId.value = saved.selectedOfficeProviderId;
     }
-    // 本地 AI：缺字段落默认（旧快照读入后就是「全关」）。
-    localAi.value = normalizeLocalAi(saved.localAi);
     if (typeof saved.mcpRegistryUrl === "string") {
       mcpRegistryUrl.value = saved.mcpRegistryUrl.trim();
     }
@@ -350,7 +343,6 @@ export const useSettingsStore = defineStore("settings", () => {
       skillSources: skillSources.value,
       serviceProviders: serviceProviders.value,
       selectedOfficeProviderId: selectedOfficeProviderId.value,
-      localAi: { rag: { ...localAi.value.rag }, stt: { ...localAi.value.stt } },
       maxParallel: maxParallel.value,
       agentContextTokens: agentContextTokens.value,
       agentFallback: agentFallback.value,
@@ -576,18 +568,6 @@ export const useSettingsStore = defineStore("settings", () => {
     persist();
   }
 
-  /** 更新本地 RAG 配置（局部字段）；落盘一次。 */
-  function setLocalAiRag(patch: Partial<LocalAiPrefs["rag"]>): void {
-    localAi.value = { ...localAi.value, rag: { ...localAi.value.rag, ...patch } };
-    persist();
-  }
-
-  /** 更新本地 STT 配置（局部字段）；落盘一次。 */
-  function setLocalAiStt(patch: Partial<LocalAiPrefs["stt"]>): void {
-    localAi.value = { ...localAi.value, stt: { ...localAi.value.stt, ...patch } };
-    persist();
-  }
-
   /** 单个细粒度配置项的写入/清除（value 传空串 = 删掉覆盖，回到「跟随当前会话」）。 */
   function setRemoteAcpConfigValue(configId: string, value: string): void {
     const next = { ...remoteAssist.value.acpConfigValues };
@@ -654,9 +634,6 @@ export const useSettingsStore = defineStore("settings", () => {
     removeServiceProvider,
     resetServiceProviders,
     selectOfficeProvider,
-    localAi,
-    setLocalAiRag,
-    setLocalAiStt,
     persist,
     /** 桌面态启动接管完成信号（null = 浏览器态无后端）；await 后库内容已就位。 */
     hydrated: backendHydratePromise,

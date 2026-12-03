@@ -26,7 +26,6 @@ import { materializeAttachments } from "../../state/attachment-library";
 import { parseSendFences, stripSendFences } from "../../lib/send-fence";
 import { ensureRemoteWorkspaceFolder } from "../../lib/remote-workspace";
 import { useAgentStore } from "../agent";
-import { retrieveContext, transcribeAttachment, type LocalAiDeps } from "../../lib/local-ai";
 import { buildLlmHistory } from "../chat-llm";
 import { selectLlmProvider } from "../../lib/llm-provider";
 import { aid, delay, describeError, REPLY_FUSE_MS, t, type InboundMessage, type RemotePeer } from "./shared";
@@ -549,17 +548,7 @@ export function createPipelineSlice({ state, getStatus, getPeers }: PipelineDeps
         return;
       }
 
-      const localAiDeps: LocalAiDeps = {
-        config: settings.localAi,
-        providers: settings.modelProviders,
-        selectedProviderId: settings.selectedModelProviderId,
-        llm: state.llm,
-      };
-      const contextBlock = await retrieveContext(localAiDeps, message.text);
-      const history = await buildLlmHistory(sessionStore.ensure(sessionId), 20, {
-        contextBlock,
-        transcribe: (attachment) => transcribeAttachment(localAiDeps, attachment),
-      });
+      const history = await buildLlmHistory(sessionStore.ensure(sessionId), 20);
       const turn = await runLlmTurn({
         baseUrl: provider.baseUrl ?? "",
         model: provider.model,

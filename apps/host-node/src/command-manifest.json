@@ -204,42 +204,6 @@
     "binary": false
   },
   {
-    "name": "llm_embed",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
-    "name": "llm_transcribe",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
-    "name": "rag_index_build",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
-    "name": "rag_search",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
-    "name": "rag_status",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
-    "name": "rag_clear",
-    "auth": "required",
-    "desktopOnly": false,
-    "binary": false
-  },
-  {
     "name": "office_host_info",
     "auth": "required",
     "desktopOnly": false,

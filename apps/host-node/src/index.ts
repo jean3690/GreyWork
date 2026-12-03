@@ -28,7 +28,6 @@ import { ControlPlaneRuntime } from "./control-plane.js";
 import { configureSecretStore } from "./llm-secrets.js";
 import { LlmStreamHost } from "./llm.js";
 import { LlmAgentHost } from "./llm-agent.js";
-import { RagIndexHost } from "./rag.js";
 import { SessionFileStore } from "./session-store.js";
 import { TerminalHost } from "./terminal.js";
 
@@ -114,7 +113,6 @@ async function main(): Promise<void> {
   const llm = new LlmStreamHost(bus, gatewayFactory);
   // trusted = 本机可信宿主：只有它才把 run_shell 暴露给模型（与 shell_run 的门禁同口径）。
   const llmAgent = new LlmAgentHost(bus, access, { trusted: config.trustedHost, gatewayFactory });
-  const rag = new RagIndexHost(db);
   const terminal = new TerminalHost(bus, access);
   const { server, close } = createHostServer({
     config,
@@ -131,7 +129,6 @@ async function main(): Promise<void> {
     // 不能作为网络暴露部署的放行依据）；可信本机宿主再并上 DB 里启用的自配后端目录。
     // 现查而非缓存：用户在设置里增删后端后，下一次 acp_start 立刻按新目录判定。
     extraPrograms: (trustedHost) => [...config.agentPrograms, ...acp.extraPrograms(trustedHost, db)],
-    rag,
     store,
     llm,
     llmAgent,

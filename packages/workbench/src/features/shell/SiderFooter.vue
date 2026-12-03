@@ -29,7 +29,8 @@ const rowClass = "h-[34px] w-full justify-start gap-2 px-2 text-[13px] hover:bg-
 const canSignOut = computed(() => runtimeMode() === "server" && !hasNativeShell());
 
 const account = useUserAccountStore();
-const accountLabel = computed(() => account.session?.user.displayName || account.session?.user.email || t("userAccount.entry"));
+/** 有会话显示显示名 / 邮箱；没有会话就明确写「未登录」，别拿入口名冒充身份。 */
+const accountLabel = computed(() => account.session?.user.displayName || account.session?.user.email || t("userAccount.signedOut"));
 onMounted(() => {
   void account.refresh();
 });

@@ -12,7 +12,6 @@ import { AcpHost, validateSpawnCommand } from "../src/acp.js";
 import { ChannelRuntime } from "../src/channel-runtime.js";
 import { ControlPlaneRuntime } from "../src/control-plane.js";
 import { Db } from "../src/db.js";
-import { RagIndexHost } from "../src/rag.js";
 import { COMMANDS, isDenied, listCommands } from "../src/commands.js";
 import { EventBus } from "../src/events.js";
 import { LlmStreamHost } from "../src/llm.js";
@@ -47,7 +46,7 @@ const config = loadConfig({
 
 const sessions = new SessionStore(passwordChecker(config), config.sessionTtlSecs);
 const throttle = new LoginThrottle();
-// 本地 OpenAI 兼容 mock：模型清单 / 向量 / SSE 补全 / 转写各一条路由。
+// 本地 OpenAI 兼容 mock：模型清单 / SSE 补全各一条路由。
 const provider = createHttpServer((request, response) => {
   const url = request.url ?? "";
   if (request.method === "GET" && url.endsWith("/v1/models")) {
@@ -55,28 +54,11 @@ const provider = createHttpServer((request, response) => {
     response.end(JSON.stringify({ data: [{ id: "b-model" }, { id: "a-model" }] }));
     return;
   }
-  if (request.method === "POST" && url.endsWith("/v1/embeddings")) {
-    // embedding 数量必须与 input 一致（宿主按批校验），按请求体长度返回。
-    let body = "";
-    request.on("data", (chunk: Buffer) => (body += String(chunk)));
-    request.on("end", () => {
-      const input = (JSON.parse(body || "{}") as { input?: unknown[] }).input ?? [];
-      const embeddings = (input as unknown[]).map((_value, index) => [index + 1, 2, 3]);
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ data: embeddings.map((embedding) => ({ embedding })) }));
-    });
-    return;
-  }
   if (request.method === "POST" && url.endsWith("/v1/chat/completions")) {
     response.writeHead(200, { "content-type": "text/event-stream" });
     response.write('data: {"choices":[{"delta":{"content":"hel"}}]}\n\n');
     response.write('data: {"choices":[{"delta":{"content":"lo"}}]}\n\n');
     response.end("data: [DONE]\n\n");
-    return;
-  }
-  if (request.method === "POST" && url.endsWith("/v1/audio/transcriptions")) {
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ text: "transcribed" }));
     return;
   }
   response.writeHead(404).end();
@@ -91,7 +73,6 @@ const acp = new AcpHost(bus, access);
 const channels = new ChannelRuntime(bus, dataDir);
 const llm = new LlmStreamHost(bus);
 const llmAgent = new LlmAgentHost(bus, access);
-const rag = new RagIndexHost(db);
 const terminal = new TerminalHost(bus, access);
 // 这些用例不打控制面：只构造运行时，不调用 start()（因此不会起定时链）。
 const controlPlane = new ControlPlaneRuntime({ dataDir, version: config.version, db });
@@ -107,7 +88,6 @@ const { server, close } = createHostServer({
   controlPlane,
   db,
   dataDir: dataDir,
-  rag,
   store,
   llm,
   llmAgent,
@@ -625,7 +605,7 @@ describe("HTTP 契约", () => {
     expect((await call("db_team_runs_load", {})).body).toEqual([{ id: "r1", payload: { plan: [1, 2] } }]);
   });
 
-  it("LLM 四条：模型清单 / 向量 / 流式聚合 / 转写", async () => {
+  it("LLM：模型清单 / 流式聚合", async () => {
     const baseUrl = `http://127.0.0.1:${(provider.address() as NodeAddressInfo).port}`;
     const call = async (command: string, args: unknown) => {
       const response = await fetch(`${base}/api/command`, {
@@ -637,21 +617,7 @@ describe("HTTP 契约", () => {
     };
 
     expect((await call("llm_list_models", { baseUrl })).body).toEqual(["a-model", "b-model"]);
-    expect((await call("llm_embed", { baseUrl, model: "bge-m3", input: ["a", "b"] })).body).toEqual({
-      embeddings: [
-        [1, 2, 3],
-        [2, 2, 3],
-      ],
-      dim: 3,
-      model: "bge-m3",
-    });
     expect((await call("llm_chat_complete", { baseUrl, model: "m", messages: [{ role: "user", content: "hi" }] })).body).toBe("hello");
-
-    const audio = path.join(workspaceDir, "voice.wav");
-    writeFileSync(audio, Buffer.from([0x52, 0x49, 0x46, 0x46]));
-    expect((await call("llm_transcribe", { baseUrl, model: "whisper-1", path: audio })).body).toEqual({
-      text: "transcribed",
-    });
 
     // 未设置的环境变量名必须在发请求前就报错（不许把占位符带出去）。
     const missing = await call("llm_list_models", { baseUrl, apiKeyEnv: "GREYWORK_TEST_UNSET_KEY" });
@@ -742,22 +708,6 @@ describe("HTTP 契约", () => {
     expect((outside.body as { error: string }).error).toContain("只允许释放");
   });
 
-  it("rag_status / rag_clear：空索引回零值，清空幂等", async () => {
-    const call = async (command: string, args: unknown = {}) => {
-      const response = await fetch(`${base}/api/command`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ command, args }),
-      });
-      return { status: response.status, body: await response.json() };
-    };
-
-    expect((await call("rag_status")).body).toEqual({ chunks: 0, files: 0, model: null, dim: null });
-    expect((await call("rag_clear")).status).toBe(200);
-    // 清空后仍是零值（空索引不是错误）。
-    expect((await call("rag_status")).body).toEqual({ chunks: 0, files: 0, model: null, dim: null });
-  });
-
   it("skills_install / skills_uninstall：两阶段落盘与卸载", async () => {
     const call = async (command: string, args: unknown) => {
       const response = await fetch(`${base}/api/command`, {
@@ -822,36 +772,6 @@ describe("HTTP 契约", () => {
     const credentials = await call("http://user:pass@example.com/");
     expect(credentials.status).toBe(400);
     expect(credentials.body.error).toContain("embedded credentials");
-  });
-
-  it("rag_index_build / rag_search：分块 → 向量化 → 余弦检索", async () => {
-    const baseUrl = `http://127.0.0.1:${(provider.address() as NodeAddressInfo).port}`;
-    const call = async (command: string, args: unknown = {}) => {
-      const response = await fetch(`${base}/api/command`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ command, args }),
-      });
-      return { status: response.status, body: await response.json() };
-    };
-
-    const built = await call("rag_index_build", { root: workspaceDir, baseUrl, model: "bge-m3" });
-    expect(built.status).toBe(200);
-    expect(built.body).toEqual({ files: expect.any(Number), chunks: expect.any(Number), skipped: 0 });
-
-    const hits = (await call("rag_search", { query: "hello parity", baseUrl, model: "bge-m3" })).body as {
-      path: string;
-      text: string;
-      score: number;
-    }[];
-    expect(hits.length).toBeGreaterThan(0);
-    // mock 的向量是位置决定的（多个分块可能同分），只断言「hello.txt 出现在命中里、分数非零」。
-    expect(hits.some((hit) => hit.path.includes("hello.txt"))).toBe(true);
-    expect(hits[0].score).toBeGreaterThan(0);
-
-    // 清空后索引归零（status 与 clear 的组合契约）。
-    expect((await call("rag_clear")).status).toBe(200);
-    expect((await call("rag_status")).body).toEqual({ chunks: 0, files: 0, model: null, dim: null });
   });
 
   it("ACP 全链路：start → new_session → send（权限应答）→ stop", { timeout: 20_000 }, async () => {

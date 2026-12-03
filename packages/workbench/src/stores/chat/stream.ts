@@ -14,7 +14,6 @@
  */
 import { buildLlmHistory, localReasoningOverride, resolveLocalEffort } from "../chat-llm";
 import { buildAgentProviderChain, selectLlmProvider } from "../../lib/llm-provider";
-import { retrieveContext, transcribeAttachment, type LocalAiDeps } from "../../lib/local-ai";
 import { resolveWorkspaceRoot } from "../../lib/workspace-dir";
 import { isAskSettled } from "../../lib/ask-question";
 import { llmToolEventToActivity, mergeToolActivities } from "../../lib/tool-activity";
@@ -196,12 +195,6 @@ export function createStreamSlice({ state, getSession, getDemo }: StreamDeps): S
       getDemo().runAssistant(message, intentText, targetThread);
       return;
     }
-    const localAi: LocalAiDeps = {
-      config: settingsStore.localAi,
-      providers: settingsStore.modelProviders,
-      selectedProviderId: settingsStore.selectedModelProviderId,
-      llm,
-    };
     llmActive.value = true;
     message.planPending = false;
     // 真实管线不演造步骤时间线；增量直接写入 content
@@ -215,12 +208,9 @@ export function createStreamSlice({ state, getSession, getDemo }: StreamDeps): S
     const token = activeTurnToken;
     try {
       await ensureLlmListener();
-      // 工作区检索（未启用/无命中返回 undefined）；语音附件转写（未启用返回 null → 路径引用）。
-      const contextBlock = await retrieveContext(localAi, intentText);
       const history = await buildLlmHistory(
         session.ensure(targetThread).filter((item) => item.id !== message.id),
         20,
-        { contextBlock, transcribe: (attachment) => transcribeAttachment(localAi, attachment) },
       );
       if (activeTurnToken !== token) return;
       // agent 模式逐供应商开启：tool calling 是端点能力，不是全局开关（见

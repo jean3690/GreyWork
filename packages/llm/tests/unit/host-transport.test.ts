@@ -67,7 +67,7 @@ describe("HostLlmTransport", () => {
     vi.unstubAllGlobals();
   });
 
-  it("listModels / embed / transcribe 打到对应宿主命令", async () => {
+  it("listModels 打到对应宿主命令", async () => {
     vi.stubGlobal("window", { __GREYWORK_RUNTIME__: "server" });
     const transport = new HostLlmTransport();
 
@@ -77,27 +77,6 @@ describe("HostLlmTransport", () => {
       baseUrl: "http://localhost:11434",
       apiKeyEnv: "",
       headers: {},
-    });
-
-    h.invoke.mockResolvedValueOnce({ embeddings: [[1, 2]], dim: 2, model: "bge" });
-    await transport.embed({ baseUrl: "http://localhost:11434", model: "bge", input: ["x"] });
-    expect(h.invoke).toHaveBeenCalledWith("llm_embed", {
-      baseUrl: "http://localhost:11434",
-      model: "bge",
-      apiKeyEnv: "",
-      headers: {},
-      input: ["x"],
-    });
-
-    h.invoke.mockResolvedValueOnce({ text: "你好" });
-    await transport.transcribe({ baseUrl: "http://localhost:9000", model: "whisper-1", path: "/a/voice.wav" });
-    expect(h.invoke).toHaveBeenCalledWith("llm_transcribe", {
-      baseUrl: "http://localhost:9000",
-      model: "whisper-1",
-      apiKeyEnv: "",
-      headers: {},
-      path: "/a/voice.wav",
-      language: null,
     });
     vi.unstubAllGlobals();
   });

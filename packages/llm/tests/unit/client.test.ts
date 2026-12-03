@@ -58,14 +58,8 @@ describe("createLlmClient desktop-path seams", () => {
     await expect(client.onEvent(() => undefined)).rejects.toThrow();
   });
 
-  it("listModels / embed / transcribe 在非桌面运行时拒绝（本地 AI 也要宿主）", async () => {
+  it("listModels 在非桌面运行时拒绝（也要宿主）", async () => {
     const client = createLlmClient();
     await expect(client.listModels({ baseUrl: "http://localhost:11434" })).rejects.toBeInstanceOf(LlmUnavailableError);
-    await expect(client.embed({ baseUrl: "http://localhost:11434", model: "bge-m3", input: ["x"] })).rejects.toBeInstanceOf(
-      LlmUnavailableError,
-    );
-    await expect(client.transcribe({ baseUrl: "http://localhost:9000", model: "whisper-1", path: "/a/voice.wav" })).rejects.toBeInstanceOf(
-      LlmUnavailableError,
-    );
   });
 });

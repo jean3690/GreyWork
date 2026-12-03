@@ -12,11 +12,8 @@ import {
   type ServiceProviderConfig,
 } from "@greywork/shell";
 import {
-  DEFAULT_LOCAL_AI,
-  LOCAL_AI_TOP_K_RANGE,
   type ColorMode,
   type FontSize,
-  type LocalAiPrefs,
   type McpServerEntry,
   type Radius,
   type RunMode,
@@ -152,31 +149,6 @@ function normalizeOfficeOAuth(raw: unknown): OfficeProviderConfig["oauth"] {
   if (typeof record.authorizeUrl === "string" && record.authorizeUrl !== "") oauth.authorizeUrl = record.authorizeUrl;
   if (typeof record.tokenUrl === "string" && record.tokenUrl !== "") oauth.tokenUrl = record.tokenUrl;
   return oauth;
-}
-
-/** 本地 AI 配置的读入归一：缺字段落默认、非法值丢弃（一条坏配置不该让整份设置失效）。 */
-export function normalizeLocalAi(raw: unknown): LocalAiPrefs {
-  const source = (typeof raw === "object" && raw !== null ? raw : {}) as {
-    rag?: Record<string, unknown>;
-    stt?: Record<string, unknown>;
-  };
-  const rag = source.rag ?? {};
-  const stt = source.stt ?? {};
-  const rawTopK = typeof rag.topK === "number" && Number.isInteger(rag.topK) ? rag.topK : DEFAULT_LOCAL_AI.rag.topK;
-  const topK = Math.min(Math.max(rawTopK, LOCAL_AI_TOP_K_RANGE.min), LOCAL_AI_TOP_K_RANGE.max);
-  return {
-    rag: {
-      enabled: rag.enabled === true,
-      providerId: typeof rag.providerId === "string" ? rag.providerId : null,
-      embeddingModel: typeof rag.embeddingModel === "string" ? rag.embeddingModel : DEFAULT_LOCAL_AI.rag.embeddingModel,
-      topK,
-    },
-    stt: {
-      enabled: stt.enabled === true,
-      providerId: typeof stt.providerId === "string" ? stt.providerId : null,
-      model: typeof stt.model === "string" ? stt.model : DEFAULT_LOCAL_AI.stt.model,
-    },
-  };
 }
 
 /** 细粒度 ACP 配置覆盖的读入归一：只接受 `string -> string` 的键值对。 */

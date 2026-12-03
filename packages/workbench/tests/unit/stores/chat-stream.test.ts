@@ -13,7 +13,6 @@ vi.mock("@/stores/chat-llm", () => ({
   localReasoningOverride: { value: null },
   resolveLocalEffort: () => "auto",
 }));
-vi.mock("@/lib/local-ai", () => ({ retrieveContext: async () => undefined, transcribeAttachment: async () => null }));
 vi.mock("@/lib/workspace-dir", () => ({ resolveWorkspaceRoot: async () => ({ dir: "/work/project" }) }));
 
 function harness(agentMode = true) {

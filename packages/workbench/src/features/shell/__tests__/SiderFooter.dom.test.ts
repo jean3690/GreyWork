@@ -14,6 +14,8 @@ import { createPinia } from "pinia";
 const host = vi.hoisted(() => ({
   runtimeMode: vi.fn<() => string>(() => "server"),
   hasNativeShell: vi.fn<() => boolean>(() => false),
+  hasHostCommands: vi.fn<() => boolean>(() => false),
+  invoke: vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>(() => Promise.resolve({})),
   logout: vi.fn(() => Promise.resolve()),
 }));
 
@@ -22,7 +24,8 @@ vi.mock("@greywork/host-ipc", () => ({
   hasNativeShell: host.hasNativeShell,
   logout: host.logout,
   declareFront: () => undefined,
-  hasHostCommands: () => false,
+  hasHostCommands: host.hasHostCommands,
+  invoke: host.invoke,
 }));
 
 import SiderFooter from "@/features/shell/SiderFooter.vue";
@@ -51,6 +54,8 @@ function confirmButtons(): HTMLButtonElement[] {
 beforeEach(() => {
   host.runtimeMode.mockReturnValue("server");
   host.hasNativeShell.mockReturnValue(false);
+  host.hasHostCommands.mockReturnValue(false);
+  host.invoke.mockClear();
   host.logout.mockClear();
 });
 
@@ -60,16 +65,43 @@ afterEach(() => {
 });
 
 describe("SiderFooter · 账户行", () => {
-  it("显示账号入口，点击打开用户账号设置", async () => {
+  it("未登录时显示「未登录」，点击打开用户账号设置", async () => {
     const wrapper = await mountFooter();
     const row = wrapper.get('[data-testid="sider-account"]');
 
     const opened = vi.fn();
     const off = appEvents.on("settings:open", opened);
-    expect(row.text()).toContain("用户账号");
+    expect(row.text()).toContain("未登录");
     await row.trigger("click");
     expect(opened).toHaveBeenCalledWith({ section: "account" });
     off();
+  });
+
+  it("登录后显示用户名", async () => {
+    host.hasHostCommands.mockReturnValue(true);
+    host.invoke.mockResolvedValueOnce({
+      status: {
+        configured: true,
+        source: "file",
+        baseUrl: "http://localhost:8080",
+        email: "alice@example.com",
+        registered: true,
+        tickSecs: 30,
+        lastHeartbeatAt: null,
+        lastClaimAt: null,
+        lastError: null,
+        lastOutcome: null,
+      },
+      session: {
+        user: { id: "1", email: "alice@example.com", displayName: "Alice", role: "user" },
+        device: { id: "d1", name: "Test", platform: "linux" },
+      },
+      error: null,
+    });
+
+    const wrapper = await mountFooter();
+
+    expect(wrapper.get('[data-testid="sider-account"]').text()).toContain("Alice");
   });
 
   it("不再重复渲染设置入口：账号入口本身就会打开设置", async () => {

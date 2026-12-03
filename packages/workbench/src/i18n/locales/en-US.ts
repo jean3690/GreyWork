@@ -53,6 +53,7 @@ export const enUS: MessageSchema = {
   },
   userAccount: {
     entry: "User account",
+    signedOut: "Not signed in",
     loginTitle: "Sign in to GreyWork",
     loginHint: "Sign in with your email and password. No account yet? Register directly. This device connects to the server after sign-in.",
     server: "Server address",
@@ -1166,7 +1167,6 @@ export const enUS: MessageSchema = {
       mode: { title: "Run mode", desc: "Execution tier and permission policy" },
       services: { title: "Services", desc: "Third-party cloud services and credentials" },
       controlplane: { title: "Control plane", desc: "Join back/grey: host registration, heartbeat and cloud task claims" },
-      localai: { title: "Local AI", desc: "Workspace semantic retrieval (RAG) and speech-to-text (STT)" },
       system: { title: "System", desc: "Environment info and sandbox" },
       mcp: { title: "MCP", desc: "External tool servers: declared to the agent, connected by it" },
       plugins: {
@@ -1923,11 +1923,6 @@ export const enUS: MessageSchema = {
     attachmentWriteFailed: "Attachment could not be written to disk; sending it inline this time",
     attachmentReadFailed: "Failed to read the attachment",
     attachmentPruneFailed: "Session deleted, but its attachment files could not be cleaned up",
-    ragSearchFailed: "Workspace retrieval failed; no context was injected this turn",
-    ragBuildFailed: "Failed to build the local index",
-    ragClearFailed: "Failed to clear the local index",
-    ragProviderMissing: "No usable model provider: enable one and set its Base URL under Settings → Agent",
-    sttFailed: "Speech-to-text failed",
     permissionTimedOut: "Permission confirmation timed out; the operation was cancelled",
     acpBinaryMissing: "Agent command not found: {command}",
     acpBinaryMissingHint: "Install the CLI first (e.g. npm i -g opencode), or pick another backend under Settings → Agent.",
