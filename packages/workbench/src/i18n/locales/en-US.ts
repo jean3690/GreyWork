@@ -52,7 +52,6 @@ export const enUS: MessageSchema = {
     fields: { theme: "Theme", colorMode: "Color mode", fontSize: "Font size", radius: "Radius", locale: "Language" },
   },
   userAccount: {
-    entry: "User account",
     signedOut: "Not signed in",
     loginTitle: "Sign in to GreyWork",
     loginHint: "Sign in with your email and password. No account yet? Register directly. This device connects to the server after sign-in.",

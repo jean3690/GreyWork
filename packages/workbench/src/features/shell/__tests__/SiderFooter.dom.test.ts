@@ -44,6 +44,32 @@ async function mountFooter(): Promise<VueWrapper> {
   return wrapper;
 }
 
+/** 控制面账号返回：默认未登录，传入 displayName 表示已登录。 */
+function accountPayload(displayName: string | null) {
+  return {
+    status: {
+      configured: true,
+      source: "file",
+      baseUrl: "http://localhost:8080",
+      email: "alice@example.com",
+      registered: true,
+      tickSecs: 30,
+      lastHeartbeatAt: null,
+      lastClaimAt: null,
+      lastError: null,
+      lastOutcome: null,
+    },
+    session:
+      displayName === null
+        ? null
+        : {
+            user: { id: "1", email: "alice@example.com", displayName, role: "user" },
+            device: { id: "d1", name: "Test", platform: "linux" },
+          },
+    error: null,
+  };
+}
+
 /** 确认弹层里的按钮，按渲染顺序：[取消, 确认]。 */
 function confirmButtons(): HTMLButtonElement[] {
   const content = document.body.querySelector<HTMLElement>('[data-slot="alert-dialog-content"]');
@@ -65,13 +91,14 @@ afterEach(() => {
 });
 
 describe("SiderFooter · 账户行", () => {
-  it("未登录时显示「未登录」，点击打开用户账号设置", async () => {
+  it("未登录时显示「未登录」并用用户图标占位", async () => {
     const wrapper = await mountFooter();
     const row = wrapper.get('[data-testid="sider-account"]');
 
     const opened = vi.fn();
     const off = appEvents.on("settings:open", opened);
     expect(row.text()).toContain("未登录");
+    expect(row.find("svg").exists()).toBe(true);
     await row.trigger("click");
     expect(opened).toHaveBeenCalledWith({ section: "account" });
     off();
@@ -79,27 +106,33 @@ describe("SiderFooter · 账户行", () => {
 
   it("登录后显示用户名", async () => {
     host.hasHostCommands.mockReturnValue(true);
-    host.invoke.mockResolvedValueOnce({
-      status: {
-        configured: true,
-        source: "file",
-        baseUrl: "http://localhost:8080",
-        email: "alice@example.com",
-        registered: true,
-        tickSecs: 30,
-        lastHeartbeatAt: null,
-        lastClaimAt: null,
-        lastError: null,
-        lastOutcome: null,
-      },
-      session: {
-        user: { id: "1", email: "alice@example.com", displayName: "Alice", role: "user" },
-        device: { id: "d1", name: "Test", platform: "linux" },
-      },
-      error: null,
-    });
+    host.invoke.mockResolvedValueOnce(accountPayload("Alice"));
 
     const wrapper = await mountFooter();
+
+    const row = wrapper.get('[data-testid="sider-account"]');
+    expect(row.text()).toContain("Alice");
+    expect(row.attributes("title")).toBe("Alice");
+  });
+
+  it("显示名为空白时回退邮箱", async () => {
+    host.hasHostCommands.mockReturnValue(true);
+    host.invoke.mockResolvedValueOnce(accountPayload("   "));
+
+    const wrapper = await mountFooter();
+
+    expect(wrapper.get('[data-testid="sider-account"]').text()).toContain("alice@example.com");
+  });
+
+  it("窗口重新获得焦点时刷新账号", async () => {
+    host.hasHostCommands.mockReturnValue(true);
+    host.invoke.mockResolvedValueOnce(accountPayload(null)).mockResolvedValueOnce(accountPayload("Alice"));
+
+    const wrapper = await mountFooter();
+    expect(wrapper.get('[data-testid="sider-account"]').text()).toContain("未登录");
+
+    window.dispatchEvent(new Event("focus"));
+    await flushPromises();
 
     expect(wrapper.get('[data-testid="sider-account"]').text()).toContain("Alice");
   });

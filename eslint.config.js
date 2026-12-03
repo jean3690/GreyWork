@@ -36,6 +36,8 @@ export default defineConfigWithVueTs(
       "**/.playwright*/**",
       "**/.ui-shots/**",
       "**/logs/**",
+      // 本地临时脚本（如 apps/desktop/.shots.tmp.mjs）：曾误提交，eslint 会当源码解析。
+      "**/.*.tmp.*",
       "pnpm-lock.yaml",
       "apps/desktop/e2e/**",
       // 各前端的 e2e 同理：无类型、不进 tsconfig 的 project service（apps/web 与桌面端走同一条约定）。

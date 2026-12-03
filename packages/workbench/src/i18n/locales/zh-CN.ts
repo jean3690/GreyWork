@@ -47,7 +47,6 @@ export const zhCN = {
     fields: { theme: "主题", colorMode: "明暗模式", fontSize: "字号", radius: "圆角", locale: "语言" },
   },
   userAccount: {
-    entry: "用户账号",
     signedOut: "未登录",
     loginTitle: "登录 GreyWork 账号",
     loginHint: "使用邮箱和密码登录服务器。没有账号可直接注册，登录后此设备会接入服务器。",

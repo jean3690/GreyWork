@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { hasNativeShell, logout, runtimeMode } from "@greywork/host-ipc";
 import ConfirmDialog from "@/features/settings/ConfirmDialog.vue";
@@ -30,12 +30,26 @@ const canSignOut = computed(() => runtimeMode() === "server" && !hasNativeShell(
 
 const account = useUserAccountStore();
 /** 有会话显示显示名 / 邮箱；没有会话就明确写「未登录」，别拿入口名冒充身份。 */
-const accountLabel = computed(() => account.session?.user.displayName || account.session?.user.email || t("userAccount.signedOut"));
-onMounted(() => {
-  void account.refresh();
+const accountLabel = computed(() => {
+  const user = account.session?.user;
+  return user?.displayName?.trim() || user?.email || t("userAccount.signedOut");
 });
-/** 头像占位取身份标签首字，中英两语言都不为空。 */
-const avatarChar = computed(() => accountLabel.value.slice(0, 1));
+const signedIn = computed(() => account.session !== null);
+/** 头像占位取身份标签首字；Array.from 避免把 emoji 切成半个代理对。 */
+const avatarChar = computed(() => Array.from(accountLabel.value)[0] ?? "");
+
+/**
+ * 会话可能在别的窗口过期或续期，只在挂载时刷新会让左下角一直停在旧状态。
+ * 回到窗口时补一次；store 内部已有 pending 去重和 revision 防覆盖。
+ */
+function refreshAccount(): void {
+  void account.refresh();
+}
+onMounted(() => {
+  refreshAccount();
+  window.addEventListener("focus", refreshAccount);
+});
+onBeforeUnmount(() => window.removeEventListener("focus", refreshAccount));
 
 const confirmOpen = ref(false);
 const signingOut = ref(false);
@@ -63,11 +77,13 @@ async function confirmSignOut(): Promise<void> {
         variant="subtle"
         radius="xl"
         :class="[rowClass, 'min-w-0 flex-1']"
+        :title="accountLabel"
         data-testid="sider-account"
         @click="appEvents.emit('settings:open', { section: 'account' })"
       >
         <span class="grid size-5 shrink-0 place-items-center rounded-full bg-panel font-medium text-dim">
-          <span class="text-[10px]">{{ avatarChar }}</span>
+          <Icon v-if="!signedIn" name="user" :size="12" class="text-dim2" />
+          <span v-else class="text-[10px]">{{ avatarChar }}</span>
         </span>
         <span class="truncate">{{ accountLabel }}</span>
       </GwButton>
@@ -82,7 +98,7 @@ async function confirmSignOut(): Promise<void> {
         data-testid="sider-signout"
         @click="confirmOpen = true"
       >
-        <Icon name="external" :size="14" />
+        <Icon name="logout" :size="14" />
       </GwButton>
     </div>
 
