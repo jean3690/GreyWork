@@ -97,6 +97,21 @@ import { marketOrigin } from "./market-sources.js";
 import { searchSkills } from "./skills-market.js";
 import { javaGatewayProvider, type ModelGatewaySession } from "./model-gateway.js";
 
+/**
+ * 宿主版本：读随包分发的 `package.json`（开发态是 `apps/host-node`，打包态是 `resources/host`）。
+ *
+ * 别再写死：发版只改根 `package.json`，`scripts/version-sync.mjs` 会把版本同步到本包，
+ * 关于卡（`sys_info.version`）才能和安装包 / Release 标签一致。
+ */
+const HOST_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: unknown };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+})();
+
 export interface CommandMeta {
   name: string;
   auth: "required" | "none";
@@ -793,7 +808,7 @@ HANDLERS.set("shell_run", async (args, ctx) => {
 HANDLERS.set("sys_info", async (_args, ctx) => {
   const schemaVersion = ctx.db.schemaVersion();
   return {
-    version: "0.1.0",
+    version: HOST_VERSION,
     schemaVersion,
     logDir: null,
     activeAgents: ctx.acp.sessionCount(),
