@@ -50,13 +50,13 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@vue/eslint-config-typescript": "^14.6.0",
-    "eslint": "^10.13.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-vue": "^10.11.1",
-    "globals": "^17.13.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.0",
-    "prettier": "3.9.10",
-    "typescript-eslint": "^8.72.0"
+    "lint-staged": "^17.7.1",
+    "prettier": "3.10.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
